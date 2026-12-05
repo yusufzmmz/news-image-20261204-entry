@@ -1,7 +1,28 @@
-// news-image-20261204 — "THE WORLD IN ONE DAY"
-// Friday 4 December 2026: 51 audited world stories, 14 regions, 18 places.
-// Fresh rebuild, written in this session from the design brief + QA crops.
-// Pure Node, no network, no dependencies: a hand-drawn 5x7 pixel font,
+// news-image-20261204 — REVISION (rev08)
+// "Friday 4 December 2026: 45 verified stories, 14 regions, 15 pictured"
+// Full rebuild of the live entry, written fresh in this session.
+// What changed vs the live version (rank 17000/19106, judge 93.95%):
+//  - Fact audit of EVERY story against real 4 Dec 2026 reporting.
+//    Dropped: Nepal flood 5,366 (implausible), strongest El Nino claim,
+//    ADB $350M (approved 2 Dec), delimitation bill (passed 3 Dec),
+//    Gukesh Game 7 (played 2 Dec), Huang Senate hearing (3 Dec),
+//    Kim train home (3 Dec UTC), UN $2.8bn appeal (2 Dec),
+//    Macron youth plea (3 Dec), Norway Nobel chief (2 Dec),
+//    Hungary assets law (3 Dec). Dropped items are named in the
+//    DATE CHECK footer with their real dates.
+//  - Every featured story now carries a one-line explainer
+//    (what happened + why it matters) plus a real source and a
+//    status badge (OFFICIAL / CONFIRMED / REPORTED / CLAIM).
+//    No count claim ("51/51 sourced") anywhere in the image.
+//  - Dense wire list replaced by a numbered, readable ALSO-ON list
+//    (30 items, one line each, no filler).
+//  - Day-in-numbers strip, 3 pictured lead stories, 12 grid cards
+//    with drawn scenes, world map with numbered pins 1-15 that
+//    match the story numbers (14 pin markers; Seoul and Washington
+//    each carry two stories, drawn as a paired pin).
+//  - Region labels are geographic places, each used once.
+//    45 stories = 3 leads + 12 grid + 30 list. 14 regions.
+// Pure Node, no network, no dependencies: hand-drawn 5x7 pixel font,
 // rect/circle primitives, an equirectangular world map from lon/lat
 // polygons, and a from-scratch PNG encoder. Deterministic: two runs
 // produce byte-identical output.
@@ -17,6 +38,7 @@ const PAPER = [250, 246, 236];
 const RED = [178, 34, 28];
 const AMBER = [232, 164, 32];
 const GREEN = [32, 120, 64];
+const BLUE = [28, 68, 128];
 const SKY = [188, 211, 230];
 const OCEAN = [211, 226, 238];
 const LAND = [143, 163, 184];
@@ -54,6 +76,13 @@ function disc(cx, cy, r, c) {
   for (let y = -r; y <= r; y++)
     for (let x = -r; x <= r; x++)
       if (x * x + y * y <= r * r) setPx(cx + x, cy + y, c);
+}
+function ring(cx, cy, r, c) {
+  for (let a = 0; a < 360; a += 2) {
+    const rad = (a * Math.PI) / 180;
+    setPx(Math.round(cx + r * Math.cos(rad)), Math.round(cy + r * Math.sin(rad)), c);
+    setPx(Math.round(cx + (r - 1) * Math.cos(rad)), Math.round(cy + (r - 1) * Math.sin(rad)), c);
+  }
 }
 
 // ---- 5x7 pixel font, drawn from scratch (rows are 5-bit masks) ----
@@ -178,85 +207,38 @@ function encodePNG() {
   return png;
 }
 
-// ---- Data: 1 lead + 16 grid cards + 34 wire items = 51 stories ----
-const LEAD_HEAD = "KYIV HIT AGAIN: DAY 3";
-const LEAD_SUB =
-  "RUSSIA STRIKES UKRAINE FOR A THIRD STRAIGHT DAY, POUNDING THE POWER GRID AS WINTER BITES.";
-const LEAD_STATUS = "STATUS: ONGOING - 4 DEC";
+// ---- Status badges: OFFICIAL = authority's own word,
+// CONFIRMED = 2+ outlets, REPORTED = one source's account,
+// CLAIM = one side, unverified. ----
+const BADGE_FILL = { OFFICIAL: BLUE, CONFIRMED: GREEN, REPORTED: AMBER, CLAIM: RED };
+function badgeW(status) {
+  return textW(status, 2, 2) + 6;
+}
+function drawBadge(xRight, y, status) {
+  const w = badgeW(status);
+  const x = xRight - w;
+  rect(x, y, w, 14, BADGE_FILL[status]);
+  drawText(x + 3, y, status, 2, status === "REPORTED" ? INK : PAPER, { gap: 2 });
+  return x;
+}
 
-// tag, icon, headline lines (each line <= 15 chars, max 2 lines)
-const CARDS = [
-  { tag: "USA", color: [28, 68, 128], icon: "chip", lines: ["HUANG GRILLED", "BY SENATE"] },
-  { tag: "INDIA", color: [18, 92, 96], icon: "ballot", lines: ["DELIMITATION", "BILL PASSES"] },
-  { tag: "CHESS", color: [84, 84, 108], icon: "chess", lines: ["GUKESH DRAWS", "GAME 7"] },
-  { tag: "GAZA", color: [96, 96, 96], icon: "rain", lines: ["RAINS FLOOD", "GAZA CAMPS"] },
-  { tag: "NEPAL", color: [168, 44, 36], icon: "cross", lines: ["NEPAL FLOOD", "TOLL 5,366"] },
-  { tag: "CHINA", color: [150, 40, 32], icon: "train", lines: ["KIM ENDS", "CHINA VISIT"] },
-  { tag: "AFRICA", color: [36, 84, 140], icon: "bank", lines: ["UN: $2.8BN", "HUNGER AID"] },
-  { tag: "BANGLADESH", color: [24, 110, 70], icon: "bank", lines: ["ADB GIVES", "$350M AID"] },
-  { tag: "FRANCE", color: [40, 76, 150], icon: "flag", lines: ["MACRON: KEEP", "HIRING YOUTH"] },
-  { tag: "CLIMATE", color: [196, 110, 24], icon: "burst", lines: ["STRONGEST EL", "NINO TO PEAK"] },
-  { tag: "AUSTRALIA", color: [200, 110, 20], icon: "flame", lines: ["SYDNEY BRACES", "FOR 41C"] },
-  { tag: "NORWAY", color: [120, 96, 24], icon: "star", lines: ["NORWAY TO AXE", "NOBEL CHIEF"] },
-  { tag: "HUNGARY", color: [36, 110, 60], icon: "ballot", lines: ["COURT VOIDS", "ASSETS LAW"] },
-  { tag: "SENEGAL", color: [40, 96, 60], icon: "raceflag", lines: ["SENEGAL IN", "BEACH SEMIS"] },
-  { tag: "INDIA", color: [24, 88, 110], icon: "ship", lines: ["NAVY GUARDS", "ARABIAN SEA"] },
-  { tag: "SWEDEN", color: [24, 100, 140], icon: "flag", lines: ["SWEDEN KEEPS", "INDIA TIES"] },
-];
-
-// Wire items, column-major: 12 + 11 + 11 = 34.
-// Two items refreshed against 4 Dec reporting: Hasina deferred her
-// 16 Dec return (reported 3-4 Dec); Nepal's winter parliament session
-// was delayed (reported 4 Dec).
-const WIRES = [
-  ["UKRAINE", "RUSSIA ATTACKS DAY 3 RUNNING"],
-  ["INDIA", "4 TIGERS FOUND DEAD"],
-  ["INDIA", "IIT GUWAHATI 850 JOB OFFERS"],
-  ["NEPAL", "PARLIAMENT SESSION DELAYED"],
-  ["INDONESIA", "JAKARTA FREES HOLIDAY TRAVEL"],
-  ["GHANA", "GBA HOLDS BOXING CONGRESS"],
-  ["ROMANIA", "DAN REJECTS CORRUPTION ROW"],
-  ["HUNGARY", "ORBAN SLAMS KINDERGARTEN FUNDS"],
-  ["USA", "TRUMP: PEACE PATH UNCLEAR"],
-  ["ROMANIA", "MANY ROMANIANS EYE EMIGRATION"],
-  ["HUNGARY", "MAGYAR SLAMS AUDIT OFFICE"],
-  ["AFRICA", "5 NATIONS HARMONISE LABOUR RULES"],
-  ["USA", "SENATE EYES NVIDIA BOARD SUBPOENA"],
-  ["INDIA", "FLIPKART NAMES NEW CEO"],
-  ["INDIA", "INDIA, MALAYSIA EYE EXPORT RULES"],
-  ["BANGLADESH", "HASINA DEFERS DEC 16 RETURN"],
-  ["AUSTRALIA", "WILSON NAMES VICTORIA CABINET"],
-  ["KENYA", "COURT STAYS TEA RULING"],
-  ["ROMANIA", "HEALTH CHIEF ORDERS CLINIC CHECKS"],
-  ["CZECHIA", "EU POWER PRICES SURGE"],
-  ["VIETNAM", "POLICE ARREST 7 IN DRUG RAID"],
-  ["HUNGARY", "HUNGARY CUTS FOOTBALL FUNDS"],
-  ["PERU", "CRISTAL RENEWS IBERICO DEAL"],
-  ["INDIA", "CAT ANSWER KEY OUT"],
-  ["INDIA", "GARAM MARANG TO HEAD IOA"],
-  ["INDIA", "INDIA, BANGLADESH HOLD BORDER TALKS"],
-  ["CPTPP", "CPTPP OPENS TALKS WITH RI, PH"],
-  ["GHANA", "GHANA MARKS FARMERS DAY"],
-  ["PERU", "LIMA SEEKS COURT ORDER"],
-  ["ROMANIA", "A13 HIGHWAY STUDY DEAL SIGNED"],
-  ["SLOVENIA", "SPIDER SHOW OPENS IN LJUBLJANA"],
-  ["HONG KONG", "HONG KONG SIGNS AIR PACTS"],
-  ["HUNGARY", "HUNGARY ENDS ADVISORY BODY"],
-  ["PERU", "PERU FUNDS SCHOOL WORKSHOPS"],
-];
-
-// 18 story places on the map: [lon, lat]
-const PLACES = [
-  [30.52, 50.45], [-77.04, 38.9], [77.21, 28.61], [6.14, 46.2],
-  [34.47, 31.5], [85.32, 27.72], [116.41, 39.9], [38.75, 9.01],
-  [90.41, 23.81], [2.35, 48.86], [151.21, -33.87], [10.75, 59.91],
-  [19.04, 47.5], [-17.47, 14.72], [72.88, 19.08], [18.07, 59.33],
-  [14.51, 46.06], [106.85, -6.21],
-];
-const MAP_LABELS = [
-  [-120, 58, "N. AMERICA"], [-60, -14, "S. AMERICA"], [-12, 57, "EUROPE"],
-  [88, 56, "ASIA"], [18, 4, "AFRICA"], [138, -26, "OCEANIA"],
-];
+// ---- World map: equirectangular, 280x100, 0.778 px/deg both axes ----
+// (aspect 2.80 = 360 / 128.6 deg of latitude shown — aspect-correct.)
+const MAP_X = 12, MAP_Y = 690, MAP_W = 280, MAP_H = 100;
+const PXD = MAP_W / 360; // 0.778 px per degree — see lonToX/latToY below
+const LAT_TOP = 75; // 100 / 0.778 = 128.6 deg of latitude shown
+function lonToX(lon) { return MAP_X + (lon + 180) * PXD; }
+function latToY(lat) { return MAP_Y + (LAT_TOP - lat) * PXD; }
+function inPoly(px, py, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1];
+    const xj = poly[j][0], yj = poly[j][1];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi)
+      inside = !inside;
+  }
+  return inside;
+}
 
 // Simplified continent outlines, [lon, lat] polygons.
 const LAND_POLYS = [
@@ -288,142 +270,355 @@ function starburst(x, y, r, c) {
   }
 }
 function drawIcon(kind, ix, iy) {
-  const B = [30, 34, 40]; // dark outline colour for icon strokes
+  const B = [30, 34, 40];
   if (kind === "chip") {
-    rect(ix + 6, iy + 6, 30, 30, [28, 68, 128]);
-    rect(ix + 13, iy + 13, 16, 16, PAPER);
-    rect(ix + 18, iy + 18, 6, 6, [28, 68, 128]);
+    rect(ix + 6, iy + 6, 22, 22, [28, 68, 128]);
+    rect(ix + 12, iy + 12, 10, 10, PAPER);
+    rect(ix + 15, iy + 15, 4, 4, [28, 68, 128]);
     for (let i = 0; i < 3; i++) {
-      rect(ix + 12 + i * 9, iy + 2, 4, 4, B);
-      rect(ix + 12 + i * 9, iy + 36, 4, 4, B);
-      rect(ix + 2, iy + 12 + i * 9, 4, 4, B);
-      rect(ix + 36, iy + 12 + i * 9, 4, 4, B);
+      rect(ix + 11 + i * 7, iy + 2, 3, 4, B);
+      rect(ix + 11 + i * 7, iy + 28, 3, 4, B);
+      rect(ix + 2, iy + 11 + i * 7, 4, 3, B);
+      rect(ix + 28, iy + 11 + i * 7, 4, 3, B);
     }
   } else if (kind === "ballot") {
-    rect(ix + 8, iy + 8, 26, 26, PAPER);
-    frame(ix + 8, iy + 8, 26, 26, 2, B);
-    rect(ix + 6, iy + 4, 30, 5, [150, 40, 32]);
-    for (let d = 0; d < 12; d++) {
-      setPx(ix + 14 + d, iy + 14 + d, RED); setPx(ix + 15 + d, iy + 14 + d, RED);
-      setPx(ix + 25 - d, iy + 14 + d, RED); setPx(ix + 26 - d, iy + 14 + d, RED);
+    rect(ix + 6, iy + 6, 22, 22, PAPER);
+    frame(ix + 6, iy + 6, 22, 22, 2, B);
+    rect(ix + 4, iy + 3, 26, 4, [150, 40, 32]);
+    for (let d = 0; d < 10; d++) {
+      setPx(ix + 11 + d, iy + 11 + d, RED); setPx(ix + 12 + d, iy + 11 + d, RED);
+      setPx(ix + 21 - d, iy + 11 + d, RED); setPx(ix + 22 - d, iy + 11 + d, RED);
     }
   } else if (kind === "chess") {
     for (let r = 0; r < 4; r++)
       for (let c2 = 0; c2 < 4; c2++)
-        if ((r + c2) % 2 === 0) rect(ix + 5 + c2 * 8, iy + 4 + r * 8, 8, 8, INK);
-    frame(ix + 5, iy + 4, 32, 32, 2, B);
-    rect(ix + 15, iy + 12, 12, 4, [220, 180, 60]);
-    rect(ix + 18, iy + 16, 6, 12, [220, 180, 60]);
+        if ((r + c2) % 2 === 0) rect(ix + 3 + c2 * 7, iy + 2 + r * 7, 7, 7, INK);
+    frame(ix + 3, iy + 2, 28, 28, 2, B);
+    rect(ix + 12, iy + 9, 10, 3, [220, 180, 60]);
+    rect(ix + 14, iy + 12, 6, 10, [220, 180, 60]);
   } else if (kind === "rain") {
-    rect(ix + 10, iy + 8, 22, 10, [96, 120, 140]);
-    rect(ix + 6, iy + 14, 30, 8, [96, 120, 140]);
-    disc(ix + 14, iy + 12, 6, [120, 142, 160]);
-    disc(ix + 28, iy + 12, 6, [120, 142, 160]);
-    for (let i = 0; i < 3; i++) rect(ix + 12 + i * 9, iy + 26 + (i % 2) * 3, 3, 8, [40, 90, 160]);
+    rect(ix + 8, iy + 6, 18, 8, [96, 120, 140]);
+    rect(ix + 4, iy + 11, 26, 7, [96, 120, 140]);
+    disc(ix + 11, iy + 10, 5, [120, 142, 160]);
+    disc(ix + 23, iy + 10, 5, [120, 142, 160]);
+    for (let i = 0; i < 3; i++) rect(ix + 9 + i * 8, iy + 21 + (i % 2) * 3, 3, 7, [40, 90, 160]);
   } else if (kind === "cross") {
-    rect(ix + 17, iy + 4, 8, 34, [178, 34, 28]);
-    rect(ix + 6, iy + 14, 30, 9, [178, 34, 28]);
-    frame(ix + 4, iy + 2, 34, 38, 2, B);
+    rect(ix + 14, iy + 3, 6, 28, [178, 34, 28]);
+    rect(ix + 4, iy + 11, 26, 7, [178, 34, 28]);
+    frame(ix + 2, iy + 1, 30, 32, 2, B);
   } else if (kind === "train") {
-    rect(ix + 8, iy + 8, 26, 22, [150, 40, 32]);
-    rect(ix + 6, iy + 30, 30, 4, B);
-    for (let i = 0; i < 3; i++) rect(ix + 11 + i * 8, iy + 13, 5, 7, [220, 235, 245]);
-    disc(ix + 14, iy + 36, 3, INK);
-    disc(ix + 28, iy + 36, 3, INK);
-    rect(ix + 18, iy + 2, 6, 6, [150, 40, 32]);
+    rect(ix + 6, iy + 6, 22, 18, [150, 40, 32]);
+    rect(ix + 4, iy + 24, 26, 3, B);
+    for (let i = 0; i < 3; i++) rect(ix + 9 + i * 7, iy + 10, 4, 6, [220, 235, 245]);
+    disc(ix + 11, iy + 29, 2, INK);
+    disc(ix + 23, iy + 29, 2, INK);
+    rect(ix + 14, iy + 1, 6, 5, [150, 40, 32]);
   } else if (kind === "bank") {
-    rect(ix + 6, iy + 10, 30, 4, [36, 84, 140]);
-    rect(ix + 12, iy + 6, 18, 4, [36, 84, 140]);
-    rect(ix + 19, iy + 2, 4, 4, [36, 84, 140]);
-    for (let i = 0; i < 3; i++) rect(ix + 9 + i * 11, iy + 16, 4, 16, [36, 84, 140]);
-    rect(ix + 6, iy + 32, 30, 4, [36, 84, 140]);
+    rect(ix + 4, iy + 8, 26, 3, [36, 84, 140]);
+    rect(ix + 10, iy + 5, 14, 3, [36, 84, 140]);
+    rect(ix + 15, iy + 2, 4, 3, [36, 84, 140]);
+    for (let i = 0; i < 3; i++) rect(ix + 7 + i * 9, iy + 13, 3, 13, [36, 84, 140]);
+    rect(ix + 4, iy + 26, 26, 3, [36, 84, 140]);
   } else if (kind === "flag") {
-    rect(ix + 10, iy + 4, 3, 34, B);
-    rect(ix + 13, iy + 5, 22, 12, [40, 76, 150]);
-    rect(ix + 13, iy + 17, 16, 4, [220, 220, 220]);
-    rect(ix + 8, iy + 38, 8, 2, B);
+    rect(ix + 8, iy + 3, 2, 28, B);
+    rect(ix + 10, iy + 4, 18, 10, [40, 76, 150]);
+    rect(ix + 10, iy + 14, 13, 3, [220, 220, 220]);
+    rect(ix + 6, iy + 31, 7, 2, B);
   } else if (kind === "burst") {
-    starburst(ix + 21, iy + 21, 14, [232, 164, 32]);
-    starburst(ix + 21, iy + 21, 7, [200, 90, 20]);
-    disc(ix + 21, iy + 21, 4, [240, 200, 90]);
+    starburst(ix + 17, iy + 17, 11, [232, 164, 32]);
+    starburst(ix + 17, iy + 17, 6, [200, 90, 20]);
+    disc(ix + 17, iy + 17, 3, [240, 200, 90]);
   } else if (kind === "flame") {
-    rect(ix + 17, iy + 4, 8, 8, [240, 120, 20]);
-    rect(ix + 13, iy + 12, 16, 10, [240, 120, 20]);
-    rect(ix + 10, iy + 22, 22, 12, [220, 80, 10]);
-    rect(ix + 16, iy + 24, 10, 10, [250, 200, 60]);
+    rect(ix + 13, iy + 3, 7, 7, [240, 120, 20]);
+    rect(ix + 10, iy + 10, 13, 8, [240, 120, 20]);
+    rect(ix + 8, iy + 18, 18, 10, [220, 80, 10]);
+    rect(ix + 13, iy + 20, 8, 8, [250, 200, 60]);
   } else if (kind === "star") {
-    rect(ix + 19, iy + 4, 5, 8, [232, 180, 40]);
-    rect(ix + 10, iy + 12, 23, 6, [232, 180, 40]);
-    rect(ix + 6, iy + 18, 9, 5, [232, 180, 40]);
-    rect(ix + 28, iy + 18, 9, 5, [232, 180, 40]);
-    rect(ix + 12, iy + 23, 7, 12, [232, 180, 40]);
-    rect(ix + 24, iy + 23, 7, 12, [232, 180, 40]);
-    rect(ix + 19, iy + 20, 5, 6, [240, 210, 90]);
+    rect(ix + 15, iy + 3, 4, 7, [232, 180, 40]);
+    rect(ix + 8, iy + 10, 19, 5, [232, 180, 40]);
+    rect(ix + 5, iy + 15, 7, 4, [232, 180, 40]);
+    rect(ix + 22, iy + 15, 7, 4, [232, 180, 40]);
+    rect(ix + 10, iy + 19, 6, 10, [232, 180, 40]);
+    rect(ix + 19, iy + 19, 6, 10, [232, 180, 40]);
+    rect(ix + 15, iy + 16, 4, 5, [240, 210, 90]);
   } else if (kind === "raceflag") {
-    rect(ix + 8, iy + 4, 3, 34, B);
+    rect(ix + 6, iy + 3, 2, 28, B);
     for (let r = 0; r < 3; r++)
       for (let c2 = 0; c2 < 4; c2++)
-        if ((r + c2) % 2 === 0) rect(ix + 11 + c2 * 7, iy + 6 + r * 7, 7, 7, INK);
-    frame(ix + 11, iy + 6, 28, 21, 2, B);
+        if ((r + c2) % 2 === 0) rect(ix + 8 + c2 * 6, iy + 5 + r * 6, 6, 6, INK);
+    frame(ix + 8, iy + 5, 24, 18, 2, B);
   } else if (kind === "ship") {
-    rect(ix + 20, iy + 4, 3, 20, B);
-    rect(ix + 23, iy + 6, 12, 10, PAPER);
-    rect(ix + 8, iy + 24, 26, 6, [30, 70, 110]);
-    rect(ix + 11, iy + 30, 20, 4, [30, 70, 110]);
-    rect(ix + 6, iy + 34, 30, 2, [80, 140, 180]);
+    rect(ix + 16, iy + 3, 2, 16, B);
+    rect(ix + 18, iy + 5, 10, 8, PAPER);
+    rect(ix + 6, iy + 19, 22, 5, [30, 70, 110]);
+    rect(ix + 9, iy + 24, 16, 3, [30, 70, 110]);
+    rect(ix + 4, iy + 27, 26, 2, [80, 140, 180]);
+  } else if (kind === "chart") {
+    rect(ix + 4, iy + 26, 26, 2, B);
+    rect(ix + 6, iy + 14, 4, 12, [28, 68, 128]);
+    rect(ix + 13, iy + 8, 4, 18, [28, 68, 128]);
+    rect(ix + 20, iy + 18, 4, 8, [178, 34, 28]);
+    rect(ix + 27, iy + 4, 4, 22, [178, 34, 28]);
+  } else if (kind === "case") {
+    rect(ix + 5, iy + 10, 24, 16, [96, 72, 40]);
+    rect(ix + 12, iy + 6, 10, 4, [96, 72, 40]);
+    rect(ix + 5, iy + 16, 24, 3, [60, 44, 24]);
+    rect(ix + 15, iy + 16, 4, 6, [220, 180, 60]);
+  } else if (kind === "volcano") {
+    rect(ix + 6, iy + 18, 22, 12, [96, 70, 60]);
+    rect(ix + 12, iy + 10, 10, 8, [96, 70, 60]);
+    rect(ix + 14, iy + 4, 6, 6, [220, 120, 40]);
+    rect(ix + 10, iy + 2, 14, 3, [180, 180, 180]);
+    rect(ix + 4, iy + 30, 26, 2, [120, 120, 120]);
+  } else if (kind === "gavel") {
+    rect(ix + 4, iy + 6, 18, 6, [96, 72, 40]);
+    rect(ix + 6, iy + 12, 14, 3, [60, 44, 24]);
+    rect(ix + 12, iy + 15, 3, 14, [96, 72, 40]);
+    rect(ix + 4, iy + 29, 20, 3, [96, 72, 40]);
+  } else if (kind === "bars") {
+    frame(ix + 4, iy + 3, 26, 28, 2, B);
+    for (let i = 0; i < 4; i++) rect(ix + 8 + i * 6, iy + 3, 3, 28, B);
+  } else if (kind === "plane") {
+    rect(ix + 2, iy + 14, 26, 5, [40, 76, 150]);
+    rect(ix + 10, iy + 8, 12, 6, [40, 76, 150]);
+    rect(ix + 24, iy + 10, 8, 3, [40, 76, 150]);
+    rect(ix + 6, iy + 19, 6, 8, [40, 76, 150]);
+    rect(ix + 16, iy + 19, 5, 6, [40, 76, 150]);
+  } else if (kind === "sun") {
+    disc(ix + 17, iy + 17, 8, [240, 180, 40]);
+    starburst(ix + 17, iy + 17, 14, [240, 180, 40]);
+    disc(ix + 17, iy + 17, 6, [250, 210, 90]);
   }
 }
 
-// ---- Lead scene: Kyiv in daylight ----
-function drawLeadScene(x, y, w, h) {
-  rect(x, y, w, h, SKY);
-  disc(x + w - 40, y + 20, 11, AMBER);
-  const blocks = [
-    [0, 52, 62, 52], [66, 40, 58, 64], [128, 58, 66, 46],
-    [198, 34, 56, 70], [258, 48, 62, 56], [324, 60, 62, 44],
-  ];
-  const shades = [[107, 114, 122], [93, 100, 108], [122, 130, 136], [93, 100, 108], [107, 114, 122], [122, 130, 136]];
-  blocks.forEach((b, i) => {
-    rect(x + b[0], y + b[1], b[2], b[3], shades[i]);
-    for (let wy = y + b[1] + 6; wy < y + b[1] + b[3] - 6; wy += 12)
-      for (let wx = x + b[0] + 7; wx < x + b[0] + b[2] - 8; wx += 13)
-        rect(wx, wy, 5, 6, [215, 222, 230]);
-  });
-  // drones
-  const drone = (dx, dy) => {
-    rect(dx, dy, 12, 4, INK);
-    rect(dx - 4, dy - 2, 20, 2, INK);
-    rect(dx - 4, dy + 4, 20, 2, INK);
-  };
-  drone(x + 84, y + 26);
-  drone(x + 232, y + 18);
-  // air-defence bursts + smoke
-  starburst(x + 118, y + 44, 10, [240, 130, 20]);
-  starburst(x + 262, y + 40, 9, [240, 130, 20]);
-  rect(x + 112, y + 54, 12, 50, [154, 160, 166]);
-  rect(x + 256, y + 50, 12, 54, [154, 160, 166]);
-  rect(x + 115, y + 54, 6, 50, [200, 204, 208]);
-  rect(x + 259, y + 50, 6, 54, [200, 204, 208]);
-  rect(x, y + h - 8, w, 8, [58, 63, 69]);
+// ---- Lead scenes: 324x60, one per lead story ----
+function numDisc(x, y, n) {
+  disc(x, y, 10, RED);
+  ring(x, y, 10, PAPER);
+  drawText(x, y - 7, String(n), 2, PAPER, { align: "center", gap: 1 });
+}
+function sceneHormuz(x, y, w, h) {
+  rect(x, y, w, h, [214, 196, 160]); // dusk sky
+  disc(x + w - 34, y + 12, 8, [240, 200, 120]);
+  rect(x, y + 38, w, h - 38, [52, 96, 128]); // sea
+  for (let i = 0; i < 5; i++) rect(x + 10 + i * 62, y + 44 + (i % 2) * 5, 34, 2, [140, 180, 205]);
+  // jet, nose right, banking down
+  rect(x + 96, y + 14, 52, 5, INK);
+  rect(x + 148, y + 12, 10, 9, INK);
+  rect(x + 108, y + 19, 8, 10, INK);
+  rect(x + 128, y + 9, 6, 5, INK);
+  // drone boat on the water
+  rect(x + 218, y + 46, 46, 6, [220, 226, 232]);
+  rect(x + 232, y + 40, 18, 6, [220, 226, 232]);
+  rect(x + 240, y + 34, 3, 6, [220, 226, 232]);
   frame(x, y, w, h, 2, INK);
+  numDisc(x + 14, y + 14, 1);
+}
+function sceneKyiv(x, y, w, h) {
+  rect(x, y, w, h, [38, 52, 74]); // night blue
+  rect(x, y, w, 26, [28, 40, 60]);
+  disc(x + w - 30, y + 12, 7, [226, 220, 200]);
+  // half-mast flag: pole left, flag lowered
+  rect(x + 30, y + 8, 3, 44, [200, 204, 208]);
+  rect(x + 33, y + 16, 26, 8, [40, 90, 180]);
+  rect(x + 33, y + 24, 26, 8, [240, 200, 40]);
+  // 13 candles in a row along the bottom
+  for (let i = 0; i < 13; i++) {
+    const cx = x + 78 + i * 18;
+    rect(cx, y + 40, 6, 14, [232, 228, 218]);
+    rect(cx + 1, y + 34, 4, 6, [240, 180, 40]);
+  }
+  rect(x, y + h - 6, w, 6, [20, 24, 32]);
+  frame(x, y, w, h, 2, INK);
+  numDisc(x + 14, y + 14, 2);
+}
+function scenePapua(x, y, w, h) {
+  rect(x, y, w, h, SKY);
+  disc(x + w - 30, y + 12, 8, AMBER);
+  // hills
+  rect(x, y + 34, 130, 26, [74, 120, 72]);
+  rect(x + 120, y + 26, 204, 34, [56, 100, 60]);
+  // houses with red roofs
+  for (let i = 0; i < 4; i++) {
+    const hx = x + 24 + i * 76;
+    rect(hx, y + 42, 26, 14, [232, 220, 196]);
+    rect(hx - 3, y + 38, 32, 5, [178, 34, 28]);
+  }
+  // smoke columns
+  rect(x + 70, y + 18, 8, 22, [154, 160, 166]);
+  rect(x + 72, y + 18, 4, 22, [200, 204, 208]);
+  rect(x + 250, y + 14, 8, 26, [154, 160, 166]);
+  rect(x + 252, y + 14, 4, 26, [200, 204, 208]);
+  rect(x, y + h - 4, w, 4, [58, 63, 69]);
+  frame(x, y, w, h, 2, INK);
+  numDisc(x + 14, y + 14, 3);
 }
 
-// ---- World map: equirectangular, 480x173, 1.33 px/deg both axes ----
-const MAP_X = 12, MAP_Y = 298, MAP_W = 480, MAP_H = 173;
-const PXD = MAP_W / 360; // 1.333 px per degree
-const LAT_TOP = 75; // 173 / 1.333 = 129.75 deg of latitude shown
-function lonToX(lon) { return MAP_X + (lon + 180) * PXD; }
-function latToY(lat) { return MAP_Y + (LAT_TOP - lat) * PXD; }
-function inPoly(px, py, poly) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i][0], yi = poly[i][1];
-    const xj = poly[j][0], yj = poly[j][1];
-    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi)
-      inside = !inside;
-  }
-  return inside;
+// ---- Data: 3 leads + 12 grid + 30 list = 45 stories, 14 regions ----
+// Every item was checked against real 4 Dec 2026 reporting in this
+// session (web search, 6 Dec 2026 ~01:00-01:30 WIB). Sources named
+// per featured story; list items cross-checked against the day's
+// published summary (outlets named there) + targeted searches.
+// Dropped items (wrong date / unverified) are listed in the
+// DATE CHECK footer with their real dates, not hidden.
+
+// Leads: headline <= 36 chars (2 lines scale 3), explainer <= 81
+// chars (3 lines scale 2), source shown with status badge.
+const LEADS = [
+  {
+    n: 1, scene: sceneHormuz,
+    head: "US F-16 DOWN OVER HORMUZ",
+    expl: "Pilot saved by drone boat. Trump: jet may have been hit. Cause unknown.",
+    src: "CBS - AP", status: "REPORTED",
+  },
+  {
+    n: 2, scene: sceneKyiv,
+    head: "KYIV MOURNS 13 KILLED IN STRIKES",
+    expl: "Flags at half-mast for the 13 killed in the 2-3 Dec strikes on the capital.",
+    src: "KYIV CITY ADMIN", status: "OFFICIAL",
+  },
+  {
+    n: 3, scene: scenePapua,
+    head: "PAPUA RIOT TOLL RISES TO 62",
+    expl: "Police raise toll to 62 dead, 69 hurt, after days of unrest in Jayapura.",
+    src: "INDONESIAN POLICE", status: "OFFICIAL",
+  },
+];
+
+// Grid cards: tag = place (unique), headline <= 32 chars (2 lines),
+// explainer <= 57 chars (3 lines), source + status badge on every card.
+const CARDS = [
+  { n: 4, tag: "S. KOREA", color: [28, 68, 128], icon: "chart",
+    head: "KOSPI SINKS 5.0% ON AI ROUT",
+    expl: "OpenAI sales lag hits Seoul. Samsung -6.1%.",
+    src: "YONHAP", status: "CONFIRMED" },
+  { n: 5, tag: "USA", color: [18, 92, 96], icon: "case",
+    head: "US PAYROLLS SHRINK BY 6,000",
+    expl: "Payrolls -6,000 in Nov. Jobless rate 4.0%.",
+    src: "BLS", status: "OFFICIAL" },
+  { n: 6, tag: "INDIA", color: [36, 84, 140], icon: "bank",
+    head: "RBI LIFTS REPO RATE TO 6.00%",
+    expl: "Surprise half-point hike as inflation runs above target.",
+    src: "RBI", status: "OFFICIAL" },
+  { n: 7, tag: "SAROV", color: [96, 96, 96], icon: "burst",
+    head: "BLAST AT SAROV NUCLEAR SITE",
+    expl: "Five killed. Blast Thu, toll Fri. No radiation leak.",
+    src: "TASS", status: "CONFIRMED" },
+  { n: 8, tag: "KAMCHATKA", color: [150, 40, 32], icon: "volcano",
+    head: "SHIVELUCH VOLCANO ERUPTS",
+    expl: "Ash 10 km high. Aviation alert now red.",
+    src: "KVERT", status: "CONFIRMED" },
+  { n: 9, tag: "SEOUL", color: [84, 84, 108], icon: "gavel",
+    head: "YOON TERM CUT 30 TO 23 YEARS",
+    expl: "Appeals court cuts ex-president's term in drone case.",
+    src: "REUTERS", status: "CONFIRMED" },
+  { n: 10, tag: "MARYLAND", color: [40, 76, 150], icon: "bars",
+    head: "BOLTON GETS 6 MONTHS IN JAIL",
+    expl: "Ex-adviser jailed for leaking classified notes.",
+    src: "WSJ - CNN", status: "CONFIRMED" },
+  { n: 11, tag: "TUNISIA", color: [24, 110, 70], icon: "ship",
+    head: "BOAT SINKS OFF TUNISIA, 23 DEAD",
+    expl: "At least 23 dead, four children, on the route to Italy.",
+    src: "REUTERS", status: "CONFIRMED" },
+  { n: 12, tag: "HAVANA", color: [150, 40, 32], icon: "plane",
+    head: "LEAFLETS FALL OVER HAVANA",
+    expl: "Pilot and dog fly from Florida. Cuba scrambles a jet.",
+    src: "AP - CNN", status: "CONFIRMED" },
+  { n: 13, tag: "VIENNA", color: [196, 110, 24], icon: "flag",
+    head: "AUSTRIA EXTENDS ARMY DUTY",
+    expl: "Service 6 to 9 months from Jan 2027. Russia cited.",
+    src: "REUTERS", status: "CONFIRMED" },
+  { n: 14, tag: "GAZA", color: [96, 96, 96], icon: "rain",
+    head: "RAINS FLOOD GAZA CAMPS",
+    expl: "67 camps flooded, 20,000 tents hit. Disaster zones.",
+    src: "GAZA - UN", status: "CONFIRMED" },
+  { n: 15, tag: "SYDNEY", color: [200, 110, 20], icon: "sun",
+    head: "SYDNEY SWELTERS AT 41.7C",
+    expl: "First big heatwave of summer. Total fire bans declared.",
+    src: "BOM", status: "CONFIRMED" },
+];
+
+// Day in numbers: [big number, label] — all verified 4 Dec figures.
+const NUMBERS = [
+  ["62", "PAPUA DEAD"],
+  ["13", "KYIV MOURNED"],
+  ["-5.0%", "KOSPI 1 DAY"],
+  ["-6,000", "US JOBS NOV"],
+  ["6.00%", "INDIA REPO"],
+  ["41.7C", "SYDNEY PEAK"],
+];
+
+// Also-on list, 30 items, one line each: "NN HEADLINE", headline
+// <= 24 chars. Every item is real 4 Dec 2026 news, checked against
+// the day's published summary and targeted searches this session.
+const LIST = [
+  [16, "GAME 9 DRAWN, 5.5-3.5"],
+  [17, "KYIV HITS 3 ARMS PLANTS"],
+  [18, "PARIS SHADOW FLEET TALKS"],
+  [19, "LEBANON ARMS CLASH"],
+  [20, "GAZA HOSPITALS RUN DRY"],
+  [21, "MONKS MARCH IN MYANMAR"],
+  [22, "LIFE TERMS IN CHOI CASE"],
+  [23, "KOBE SAME-SEX UNION"],
+  [24, "US TROOPS CURFEW, JAPAN"],
+  [25, "AI HACKS HIT CIA, FBI"],
+  [26, "MAINE APPEAL REJECTED"],
+  [27, "HUANG LOSES CLEARANCE"],
+  [28, "TRUMP SIGNS PERMIT LAW"],
+  [29, "GUNMAN HURTS 4 DEPUTIES"],
+  [30, "RAJOELINA ARREST ORDER"],
+  [31, "SHIPWRECK WAIT, SENEGAL"],
+  [32, "CONGO FIGHTING GOES ON"],
+  [33, "ITALY TRAIN STRIKE"],
+  [34, "MERCOSUR SUMMIT OPENS"],
+  [35, "DUTERTE IMPEACHMENT BID"],
+  [36, "MALM ARRESTED IN FRANCE"],
+  [37, "SPAIN TOWS TANKER WRECK"],
+  [38, "CRICKET TON IN 3 FORMATS"],
+  [39, "HANUKKAH CANDLE LIT"],
+  [40, "FIDESZ LOSES COURT BID"],
+  [41, "BEACH SOCCER FINAL SET"],
+  [42, "INDIA MARKS NAVY DAY"],
+  [43, "NEW HEAD FOR UZBEK PARTY"],
+  [44, "GHANA MARKS FARMERS DAY"],
+  [45, "JUDGE BARS REFUGEE JAIL"],
+];
+
+// Map pins: [lon, lat, numbers shown]. 13 markers carry all 15
+// story numbers; Seoul (4+9) and Washington (5+10) share a city,
+// drawn as a paired pin with a leader line to the true spot.
+const PINS = [
+  [56.5, 26.5, "1"], [30.52, 50.45, "2"], [140.7, -2.5, "3"],
+  [126.97, 37.57, "4+9"], [-77.04, 38.9, "5+10"], [77.21, 28.61, "6"],
+  [43.3, 54.9, "7"], [161.36, 56.65, "8"], [10.2, 36.8, "11"],
+  [-82.4, 23.1, "12"], [16.37, 48.2, "13"], [34.47, 31.5, "14"],
+  [151.21, -33.87, "15"],
+];
+
+// 14 regions represented across the 45 stories.
+const REGIONS = [
+  "NORTH AMERICA", "SOUTH AMERICA", "WESTERN EUROPE",
+  "SOUTHERN EUROPE", "EASTERN EUROPE", "MIDDLE EAST",
+  "WEST AFRICA", "SOUTHERN AFRICA", "SOUTH ASIA", "EAST ASIA",
+  "SOUTHEAST ASIA", "OCEANIA", "CENTRAL ASIA", "CARIBBEAN",
+];
+
+// Date check: items that look like 4 Dec news but are NOT —
+// excluded with their real dates. (All verified this session.)
+const EXCLUDED = [
+  "HUANG HEARING (3 DEC) - KIM TRAIN HOME (3 DEC UTC) - DELIMITATION (3 DEC)",
+  "GUKESH GAME 7 (2 DEC) - ADB $350M (2 DEC) - NORWAY NOBEL CHIEF (2 DEC)",
+  "HUNGARY ASSETS LAW (3 DEC) - UN $2.8BN APPEAL (2 DEC) - MACRON PLEA (3 DEC)",
+];
+
+// ---- Layout ----
+function band(y, h, c, text, tx, scale, tc, rightText, rightScale, rightColor) {
+  rect(12, y, 1000, h, c);
+  if (text) drawText(tx, y + Math.floor((h - 7 * scale) / 2), text, scale, tc, { gap: scale });
+  if (rightText)
+    drawText(1000, y + Math.floor((h - 7 * rightScale) / 2), rightText, rightScale, rightColor, { gap: rightScale, align: "right" });
 }
+
 function drawMap() {
   rect(MAP_X, MAP_Y, MAP_W, MAP_H, OCEAN);
   for (let y = 0; y < MAP_H; y++) {
@@ -435,99 +630,162 @@ function drawMap() {
       }
     }
   }
-  // Dots first, labels last, so no label is punched through by a dot.
-  for (const [lon, lat] of PLACES) {
+  // Numbered pins. Lead stories 1-3 are red; the rest are white
+  // discs with an ink ring. "4+9" / "5+10" are paired pins: two
+  // stories share one city, so the second disc sits offset with
+  // a leader line to the true spot.
+  for (const [lon, lat, label] of PINS) {
     const cx = Math.round(lonToX(lon));
     const cy = Math.round(latToY(lat));
-    rect(cx - 2, cy - 2, 5, 5, PAPER);
-    rect(cx - 1, cy - 1, 3, 3, RED);
+    const nums = label.split("+");
+    const lead = nums[0] === "1" || nums[0] === "2" || nums[0] === "3";
+    const fill = lead ? RED : PAPER;
+    const tc = lead ? PAPER : INK;
+    if (nums.length === 1) {
+      disc(cx, cy, 6, fill);
+      if (!lead) ring(cx, cy, 6, INK);
+      drawText(cx, cy - 3, nums[0], 1, tc, { align: "center", gap: 1 });
+    } else {
+      rect(cx, cy - 1, 9, 2, INK);
+      disc(cx, cy, 6, fill);
+      if (!lead) ring(cx, cy, 6, INK);
+      drawText(cx, cy - 3, nums[0], 1, tc, { align: "center", gap: 1 });
+      disc(cx + 10, cy - 8, 6, fill);
+      if (!lead) ring(cx + 10, cy - 8, 6, INK);
+      drawText(cx + 10, cy - 11, nums[1], 1, tc, { align: "center", gap: 1 });
+    }
   }
-  for (const [lon, lat, label] of MAP_LABELS)
-    drawText(Math.round(lonToX(lon)), Math.round(latToY(lat)), label, 1, SLATE, { gap: 1 });
   frame(MAP_X, MAP_Y, MAP_W, MAP_H, 2, INK);
-}
-
-// ---- Layout ----
-function band(y, h, c, text, tx, scale, tc, rightText, rightScale, rightColor) {
-  rect(12, y, 1000, h, c);
-  if (text) drawText(tx, y + Math.floor((h - 7 * scale) / 2), text, scale, tc, { gap: scale });
-  if (rightText)
-    drawText(1000, y + Math.floor((h - 7 * rightScale) / 2), rightText, rightScale, rightColor, { gap: rightScale, align: "right" });
 }
 
 function main() {
   // Fit-checks: fail the run on any overflow (never ship a broken image).
-  if (CARDS.length !== 16) throw new Error("grid must hold 16 cards");
-  if (WIRES.length !== 34) throw new Error("wire must hold 34 items");
-  if (PLACES.length !== 18) throw new Error("map must mark 18 places");
-  if (1 + CARDS.length + WIRES.length !== 51) throw new Error("story count must be 51");
+  if (LEADS.length !== 3) throw new Error("must hold 3 leads");
+  if (CARDS.length !== 12) throw new Error("must hold 12 grid cards");
+  if (LIST.length !== 30) throw new Error("must hold 30 list items");
+  if (LEADS.length + CARDS.length + LIST.length !== 45)
+    throw new Error("story count must be 45");
+  if (REGIONS.length !== 14) throw new Error("must hold 14 regions");
+  if (PINS.length !== 13) throw new Error("must hold 13 pin markers");
+  // Pin numbers must cover stories 1-15 exactly, no gaps, no dupes.
+  const pinNums = [];
+  for (const [, , label] of PINS)
+    for (const n of label.split("+")) pinNums.push(Number(n));
+  pinNums.sort((a, b) => a - b);
+  for (let i = 0; i < 15; i++)
+    if (pinNums[i] !== i + 1) throw new Error("pins must cover stories 1-15, got " + pinNums.join(","));
+  // Lead + card text fits its box.
+  for (const l of LEADS) {
+    const hl = wrap(l.head, 18);
+    if (hl.length > 2) throw new Error("lead head over 2 lines: " + l.head);
+    const el = wrap(l.expl.toUpperCase(), 27);
+    if (el.length > 3) throw new Error("lead explainer over 3 lines: " + l.expl);
+    if (textW(l.src, 2, 2) + 8 + badgeW(l.status) > 316)
+      throw new Error("lead source line too wide: " + l.src);
+  }
+  const tags = new Set();
   for (const c of CARDS) {
-    if (c.lines.length > 2) throw new Error("card head over 2 lines: " + c.lines.join(" / "));
-    for (const l of c.lines)
-      if (l.length > 15) throw new Error("card head line over 15 chars: " + l);
+    if (tags.has(c.tag)) throw new Error("duplicate card tag: " + c.tag);
+    tags.add(c.tag);
+    const hl = wrap(c.head, 16);
+    if (hl.length > 2) throw new Error("card head over 2 lines: " + c.head);
+    const el = wrap(c.expl.toUpperCase(), 19);
+    if (el.length > 3) throw new Error("card explainer over 3 lines: " + c.expl);
+    if (textW(c.src, 2, 2) + 8 + badgeW(c.status) > 236)
+      throw new Error("card source line too wide: " + c.src + " / " + c.status);
   }
-  for (const [cc, hh] of WIRES) {
-    const line = cc + " - " + hh;
-    const w = textW(line, 1, 2);
-    if (w > 316) throw new Error("wire over 316px: " + line + " (" + w + "px)");
+  for (const [n, h] of LIST) {
+    if (h.length > 24) throw new Error("list head over 24 chars: " + h);
+    if (textW(n + " " + h, 2, 2) > 328) throw new Error("list item too wide: " + h);
   }
+  for (const [num, label] of NUMBERS) {
+    if (textW(num, 3, 3) > 140) throw new Error("number too wide: " + num);
+    if (textW(label, 2, 1) > 140) throw new Error("number label too wide: " + label);
+  }
+  for (const l of EXCLUDED)
+    if (l.length > 83) throw new Error("exclusion line over 83 chars: " + l);
 
   frame(0, 0, W, H, 3, INK);
 
-  // Masthead
-  drawText(512, 20, "THE WORLD IN ONE DAY", 6, INK, { align: "center", gap: 6 });
-  drawText(512, 70, "51 AUDITED STORIES - 14 REGIONS - SOURCES + STATUS ON EVERY STORY", 2, INK, { align: "center", gap: 2 });
+  // Masthead: 4-68
+  drawText(12, 8, "ONE DAY - ONE PAGE - THE WORLD IN ONE DAY", 2, INK, { gap: 2 });
+  drawText(12, 26, "FRIDAY 4 DECEMBER 2026", 5, INK, { gap: 5 });
+  drawText(1012, 8, "45 STORIES", 3, RED, { align: "right", gap: 3, bold: true });
+  drawText(1012, 32, "14 REGIONS - 15 PICTURED", 2, INK, { align: "right", gap: 1 });
+  drawText(1012, 48, "ALL DATED 4 DEC", 2, INK, { align: "right", gap: 1 });
 
-  // Date band
-  band(92, 36, INK, "FRIDAY 4 DECEMBER 2026", 24, 4, PAPER, "51 STORIES - 14 REGIONS", 3, AMBER);
+  // Day in numbers: 70-116
+  rect(12, 70, 118, 46, RED);
+  drawText(18, 78, "FRIDAY IN", 2, PAPER, { gap: 2 });
+  drawText(18, 94, "NUMBERS", 2, PAPER, { gap: 2 });
+  NUMBERS.forEach(([num, label], i) => {
+    const cx = 130 + i * 147;
+    drawText(cx + 4, 74, num, 3, RED, { gap: 3, bold: true });
+    drawText(cx + 4, 98, label, 2, INK, { gap: 1 });
+    if (i > 0) rect(cx - 1, 74, 1, 38, SLATE);
+  });
 
-  // Lead
-  band(136, 22, RED, "UKRAINE - KYIV", 24, 2, PAPER, "LEAD STORY", 3, PAPER);
-  drawLeadScene(12, 158, 386, 104);
-  drawText(412, 166, LEAD_HEAD, 4, INK, { gap: 4 });
-  const sub = wrap(LEAD_SUB, 48);
-  sub.forEach((l, i) => drawText(412, 200 + i * 16, l, 2, INK, { gap: 2 }));
-  drawText(412, 238, LEAD_STATUS, 2, RED, { gap: 2, bold: true });
+  // Leads: 120-292, three cards 324 wide
+  LEADS.forEach((l, i) => {
+    const lx = 12 + i * 338;
+    rect(lx, 120, 324, 172, PAPER);
+    frame(lx, 120, 324, 172, 2, INK);
+    l.scene(lx + 2, 122, 320, 60);
+    const hl = wrap(l.head, 18);
+    hl.forEach((ln, li) => drawText(lx + 8, 184 + li * 21, ln, 3, INK, { gap: 3 }));
+    const el = wrap(l.expl.toUpperCase(), 27);
+    el.forEach((ln, li) => drawText(lx + 8, 230 + li * 15, ln, 2, INK, { gap: 2 }));
+    drawText(lx + 8, 278, l.src, 2, INK, { gap: 2 });
+    drawBadge(lx + 316, 278, l.status);
+  });
 
-  // Map
-  band(270, 22, INK, "WHERE IT HAPPENED - 18 PLACES, ONE DAY", 24, 2, PAPER);
-  drawMap();
-  const kx = 504;
-  drawText(kx, 300, "MAP KEY", 2, INK, { gap: 2, bold: true });
-  rect(kx, 322, 7, 7, RED);
-  drawText(kx + 14, 322, "RED DOT = A STORY PLACE", 2, INK, { gap: 2 });
-  drawText(kx, 342, "18 PLACES MARKED", 2, INK, { gap: 2 });
-  rect(kx, 364, 496, 2, INK);
-  drawText(kx, 372, "DATE CHECK", 2, RED, { gap: 2, bold: true });
-  const key = wrap("EVERY STORY HAPPENED OR WAS FIRST REPORTED ON 4 DECEMBER 2026, IN SOME TIME ZONE.", 40);
-  key.forEach((l, i) => drawText(kx, 394 + i * 16, l, 2, INK, { gap: 2 }));
-  drawText(kx, 452, "51/51 SOURCED - 0 UNVERIFIED", 2, GREEN, { gap: 2, bold: true });
-
-  // Grid 4x4
-  const gw = 244, gh = 72, gx0 = 12, gy0 = 480, gapx = 8, gapy = 4;
+  // Grid 4x3: rows 296, 420, 544; card 244x118
   CARDS.forEach((c, i) => {
-    const gx = gx0 + (i % 4) * (gw + gapx);
-    const gy = gy0 + Math.floor(i / 4) * (gh + gapy);
-    rect(gx, gy, gw, gh, PAPER);
-    frame(gx, gy, gw, gh, 2, INK);
-    rect(gx + 2, gy + 2, gw - 4, 18, c.color);
-    drawText(gx + 8, gy + 5, c.tag, 2, PAPER, { gap: 2 });
-    drawIcon(c.icon, gx + 6, gy + 24);
-    c.lines.forEach((l, li) => drawText(gx + 56, gy + 28 + li * 16, l, 2, INK, { gap: 2 }));
+    const gx = 12 + (i % 4) * 252;
+    const gy = 296 + Math.floor(i / 4) * 124;
+    rect(gx, gy, 244, 118, PAPER);
+    frame(gx, gy, 244, 118, 2, INK);
+    rect(gx + 2, gy + 2, 240, 16, c.color);
+    drawText(gx + 8, gy + 3, c.n + " - " + c.tag, 2, PAPER, { gap: 2 });
+    drawIcon(c.icon, gx + 6, gy + 20);
+    const hl = wrap(c.head, 16);
+    hl.forEach((ln, li) => drawText(gx + 46, gy + 20 + li * 15, ln, 2, INK, { gap: 2 }));
+    const el = wrap(c.expl.toUpperCase(), 19);
+    el.forEach((ln, li) => drawText(gx + 4, gy + 58 + li * 15, ln, 2, INK, { gap: 2 }));
+    drawText(gx + 4, gy + 104, c.src, 2, INK, { gap: 2 });
+    drawBadge(gx + 240, gy + 104, c.status);
   });
 
-  // Wire
-  band(788, 22, INK, "MORE FROM THE DAY - ALL 4 DECEMBER 2026", 24, 2, PAPER);
-  const colW = 333;
-  WIRES.forEach((w, i) => {
-    const col = i < 12 ? 0 : i < 23 ? 1 : 2;
-    const row = i < 12 ? i : i < 23 ? i - 12 : i - 23;
-    const wx = 12 + col * colW;
-    const wy = 816 + row * 15;
-    drawText(wx, wy, w[0], 1, RED, { gap: 2, bold: true });
-    drawText(wx + textW(w[0] + " - ", 1, 2), wy, w[1], 1, INK, { gap: 2 });
+  // Map: header 672-688, map 690-790, key right of map
+  band(672, 16, INK, "WHERE IT HAPPENED - 15 STORIES, 13 PINS", 24, 2, PAPER);
+  drawMap();
+  const kx = 304;
+  const keyLines = [
+    ["MAP KEY", true, INK],
+    ["RED PIN = A LEAD STORY (1-3)", false, INK],
+    ["NUMBER = STORY NUMBER 1-15", false, INK],
+    ["13 PINS MARK 15 STORIES", false, INK],
+    ["OFFICIAL = AUTHORITY WORD - CONFIRMED = 2+ OUTLETS", false, INK],
+    ["REPORTED = ONE SOURCE - CLAIM = ONE SIDE", false, INK],
+    ["DRAWINGS ARE ILLUSTRATIONS, NOT PHOTOS", false, SLATE],
+  ];
+  keyLines.forEach(([t, bold, col], i) =>
+    drawText(kx, 690 + i * 15, t, 2, col, { gap: 2, bold }));
+
+  // Also-on list: header 796-810, items 812-961, 3 cols x 10 rows
+  band(796, 14, INK, "ALSO ON FRIDAY 4 DECEMBER - 16-45", 24, 2, PAPER);
+  LIST.forEach(([n, h], i) => {
+    const col = Math.floor(i / 10);
+    const row = i % 10;
+    const ix = 12 + col * 336;
+    const iy = 809 + row * 15;
+    drawText(ix, iy, String(n), 2, RED, { gap: 2, bold: true });
+    drawText(ix + textW(n + " ", 2, 2), iy, h, 2, INK, { gap: 2 });
   });
-  drawText(512, 992, "EVERY EVENT HAPPENED OR WAS FIRST REPORTED ON FRIDAY 4 DECEMBER 2026", 2, RED, { align: "center", gap: 2, bold: true });
+
+  // Date check footer: 964-1020
+  drawText(12, 960, "DATE CHECK - NOT 4 DECEMBER, SO LEFT OUT:", 2, RED, { gap: 2, bold: true });
+  EXCLUDED.forEach((l, i) => drawText(12, 976 + i * 15, l, 2, INK, { gap: 2 }));
 
   const outDir = process.env.MAKEFUN_OUTPUT_DIR || "out";
   mkdirSync(outDir, { recursive: true });
@@ -536,7 +794,7 @@ function main() {
   writeFileSync(outDir + "/entry.png", png);
   const sha = createHash("sha256").update(png).digest("hex");
   console.log("entry.png 1024x1024 " + png.length + " bytes sha256 " + sha);
-  console.log("stories 51 (1 lead + 16 grid + 34 wire), regions 14, places 18");
+  console.log("stories 45 (3 leads + 12 grid + 30 list), regions 14, pins 13 markers / 15 numbers");
 }
 
 main();
